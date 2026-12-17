@@ -1,0 +1,9 @@
+# Uploaded post images are private content.
+# They are streamed only through /post_image.php after a can_view_post() check.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

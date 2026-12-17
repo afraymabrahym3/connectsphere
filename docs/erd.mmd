@@ -1,0 +1,81 @@
+%% ConnectSphere — Entity-Relationship Diagram (Mermaid erDiagram syntax)
+%% Render with any Mermaid live editor, GitHub/GitLab Markdown preview, or `mmdc -i erd.mmd -o erd.svg`.
+%% Crow's-foot reading:  ||  exactly one,  |o  zero or one,  o{  zero or many,  |{  one or many.
+erDiagram
+    USERS {
+        INT user_id PK "UNSIGNED AUTO_INCREMENT"
+        VARCHAR username UK "3-30 chars, unique"
+        VARCHAR email UK "normalised lower-case, unique, never shown publicly"
+        VARCHAR password_hash "bcrypt digest from password_hash()"
+        VARCHAR bio "NULL, <= 500 chars"
+        VARCHAR profile_photo "NULL, relative path uploads/profiles/<32hex>.<ext>"
+        DATETIME join_date "NOT NULL DEFAULT CURRENT_TIMESTAMP (UTC)"
+    }
+
+    FRIENDSHIPS {
+        INT user_low_id PK,FK "participant with the smaller user_id"
+        INT user_high_id PK,FK "participant with the larger user_id; CHECK low < high"
+        INT requester_id FK "one of the two participants: who sent / last re-opened the request"
+        ENUM status "Pending | Accepted | Declined, DEFAULT Pending"
+        DATETIME created_at "request creation time (UTC)"
+        DATETIME responded_at "NULL while Pending; NOT NULL once Accepted/Declined"
+    }
+
+    INTEREST_GROUPS {
+        INT group_id PK "UNSIGNED AUTO_INCREMENT"
+        VARCHAR name UK "3-80 chars, unique (case-insensitive collation)"
+        VARCHAR description "NULL, <= 500 chars"
+        INT created_by FK "creating user; ON DELETE RESTRICT"
+        DATETIME created_at "NOT NULL DEFAULT CURRENT_TIMESTAMP (UTC)"
+    }
+
+    GROUP_MEMBERS {
+        INT group_id PK,FK "ON DELETE CASCADE"
+        INT user_id PK,FK "ON DELETE CASCADE"
+        ENUM member_role "Admin | Member, DEFAULT Member"
+        DATETIME joined_at "NOT NULL DEFAULT CURRENT_TIMESTAMP (UTC)"
+    }
+
+    POSTS {
+        INT post_id PK "UNSIGNED AUTO_INCREMENT"
+        INT user_id FK "author; ON DELETE CASCADE"
+        INT group_id FK "NULL for newsfeed/profile posts; set for group-scoped posts; ON DELETE CASCADE"
+        TEXT content "1-5000 visible characters (CHECK)"
+        VARCHAR image_path "NULL; uploads/seed/<name> or uploads/posts/<32hex>.<ext>"
+        ENUM visibility "Public | Friends Only for non-group posts; NULL for group posts (CHECK)"
+        DATETIME created_at "NOT NULL DEFAULT CURRENT_TIMESTAMP (UTC)"
+        DATETIME updated_at "NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
+    }
+
+    COMMENTS {
+        INT comment_id PK "UNSIGNED AUTO_INCREMENT"
+        INT post_id FK "ON DELETE CASCADE"
+        INT user_id FK "author; ON DELETE CASCADE"
+        TEXT content "1-1000 visible characters (CHECK)"
+        DATETIME created_at "NOT NULL DEFAULT CURRENT_TIMESTAMP (UTC)"
+    }
+
+    REACTIONS {
+        INT user_id PK,FK "ON DELETE CASCADE"
+        INT post_id PK,FK "ON DELETE CASCADE"
+        ENUM reaction_type "Like | Love | Insightful"
+        DATETIME created_at "NOT NULL DEFAULT CURRENT_TIMESTAMP (UTC)"
+    }
+
+    %% Recursive M:N: a user participates in many friendships, in three roles.
+    USERS ||--o{ FRIENDSHIPS : "user_low_id  (lower-id participant)"
+    USERS ||--o{ FRIENDSHIPS : "user_high_id (higher-id participant)"
+    USERS ||--o{ FRIENDSHIPS : "requester_id (sender)"
+
+    USERS ||--o{ INTEREST_GROUPS : "created_by (RESTRICT)"
+    INTEREST_GROUPS ||--o{ GROUP_MEMBERS : "has members"
+    USERS ||--o{ GROUP_MEMBERS : "joins"
+
+    USERS ||--o{ POSTS : "authors"
+    INTEREST_GROUPS |o--o{ POSTS : "scopes (0..1 group per post)"
+
+    USERS ||--o{ COMMENTS : "writes"
+    POSTS ||--o{ COMMENTS : "receives"
+
+    USERS ||--o{ REACTIONS : "reacts"
+    POSTS ||--o{ REACTIONS : "gets"

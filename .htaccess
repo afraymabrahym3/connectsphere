@@ -1,0 +1,19 @@
+# ConnectSphere — root Apache configuration (XAMPP / Apache 2.4)
+
+Options -Indexes
+
+# Every public URL maps to an explicit .php page or an asset.
+DirectoryIndex index.php
+
+# Never expose hidden files such as .htaccess or .htpasswd.
+<FilesMatch "^\.">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+AddDefaultCharset UTF-8
